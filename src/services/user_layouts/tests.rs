@@ -1,6 +1,7 @@
 //! User Layouts Module Tests
 
 use rust_db_lib::testing_utils::{Operation, test_data_store};
+use rust_grpc_lib::testing::public_request;
 
 use super::*;
 use crate::proto::google::protobuf::Empty;
@@ -12,7 +13,7 @@ async fn test_get_user_layouts() {
         [("group_name", "List2"), ("user_name", "User2")]
     ]);
     let service = UserLayoutsServiceImpl::new(data_store.clone());
-    let result = service.get_user_layouts(Request::new(Empty {})).await;
+    let result = service.get_user_layouts(public_request(Empty {})).await;
     assert!(result.is_ok());
     assert_eq!(
         data_store.captured_operations(),

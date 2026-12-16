@@ -6,13 +6,18 @@ use std::collections::HashMap;
 
 use queries::GET_ALL_LAYOUTS_QUERY;
 use rust_db_lib::{DataRow, DataStore, DataStoreError, DataVal};
-use tonic::{Request, Response, Status};
+use rust_grpc_lib::{
+    access_controlled_service, async_trait,
+    auth::PublicContext,
+    tonic::{Response, Status},
+};
 use tracing::{error, info};
 
 use crate::proto::{
     google::protobuf::Empty,
     services::alarm_user_layouts::{
-        UserLayout, UserLayouts, user_layouts_service_server::UserLayoutsService,
+        UserLayout, UserLayouts,
+        user_layouts_service_server::{UserLayoutsService, UserLayoutsServiceServer},
     },
 };
 
@@ -55,10 +60,15 @@ impl<S: DataStore> UserLayoutsServiceImpl<S> {
     }
 }
 
-#[tonic::async_trait]
+#[access_controlled_service]
+#[async_trait]
 impl<S: DataStore> UserLayoutsService for UserLayoutsServiceImpl<S> {
     /// Translates query results from the DataStore into gRPC `UserLayouts` messages.
-    async fn get_user_layouts(&self, _: Request<Empty>) -> Result<Response<UserLayouts>, Status> {
+    #[public]
+    async fn get_user_layouts(
+        &self,
+        _ctx: PublicContext<Empty>,
+    ) -> Result<Response<UserLayouts>, Status> {
         self.get_layouts()
             .await
             .map(|layouts| Response::new(UserLayouts { layouts }))

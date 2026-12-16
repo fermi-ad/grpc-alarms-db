@@ -1,6 +1,7 @@
 //! Alarm Timers Module Tests
 
 use rust_db_lib::testing_utils::test_data_store;
+use rust_grpc_lib::testing::public_request;
 
 use super::*;
 
@@ -46,7 +47,7 @@ async fn test_read_snooze_timers() {
 
     let service = AlarmTimersServiceImpl::new(data_store);
     let result = service
-        .read(Request::new(ReadRequest {
+        .read(public_request(ReadRequest {
             timer_type: TimerType::Snooze as i32,
             user: String::new(),
         }))
@@ -82,7 +83,7 @@ async fn test_create_timer() {
         updated_by: "UserB".to_string(),
     };
 
-    let result = service.create(Request::new(alarm_timer)).await;
+    let result = service.create(public_request(alarm_timer)).await;
 
     assert!(result.is_ok());
 }
@@ -97,7 +98,7 @@ async fn test_delete_timer() {
         timer_type: TimerType::Snooze as i32,
     };
 
-    let result = service.delete(Request::new(delete_request)).await;
+    let result = service.delete(public_request(delete_request)).await;
 
     assert!(result.is_ok());
 }
@@ -114,7 +115,7 @@ async fn test_update_timer() {
         updated_at: None,
         updated_by: "UserC".to_string(),
     };
-    let result = service.update(Request::new(alarm_timer)).await;
+    let result = service.update(public_request(alarm_timer)).await;
     assert!(result.is_ok());
 }
 

@@ -2,6 +2,7 @@
 
 use chrono::{TimeZone, Utc};
 use rust_db_lib::testing_utils::{Operation, test_data_store};
+use rust_grpc_lib::testing::public_request;
 
 use crate::proto::google::protobuf::{Empty, Timestamp};
 
@@ -38,7 +39,7 @@ async fn test_get_group_metadata() {
         ]
     ]);
     let service = AlarmGroupsServiceImpl::new(data_store.clone());
-    let result = service.get_group_metadata(Request::new(Empty {})).await;
+    let result = service.get_group_metadata(public_request(Empty {})).await;
     assert!(result.is_ok());
     assert_eq!(
         data_store.captured_operations(),
@@ -92,7 +93,7 @@ async fn test_get_groups() {
     ]]);
     let service = AlarmGroupsServiceImpl::new(data_store.clone());
     let result = service
-        .get_groups(Request::new(GroupsRequest {
+        .get_groups(public_request(GroupsRequest {
             groups: vec!["Group2".to_string()],
         }))
         .await;
@@ -134,7 +135,7 @@ async fn test_get_groups_multiple_names() {
     let data_store = test_data_store!([]);
     let service = AlarmGroupsServiceImpl::new(data_store.clone());
     let result = service
-        .get_groups(Request::new(GroupsRequest {
+        .get_groups(public_request(GroupsRequest {
             groups: vec!["Group1".to_string(), "Group2".to_string()],
         }))
         .await;
@@ -162,9 +163,12 @@ async fn test_get_groups_empty_request() {
     let data_store = test_data_store!([]);
     let service = AlarmGroupsServiceImpl::new(data_store.clone());
     let result = service
-        .get_groups(Request::new(GroupsRequest { groups: vec![] }))
+        .get_groups(public_request(GroupsRequest { groups: vec![] }))
         .await;
     assert!(result.is_err());
-    assert_eq!(result.unwrap_err().code(), tonic::Code::InvalidArgument);
+    assert_eq!(
+        result.unwrap_err().code(),
+        rust_grpc_lib::tonic::Code::InvalidArgument
+    );
     assert!(data_store.captured_operations().is_empty());
 }

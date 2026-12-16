@@ -8,13 +8,17 @@ use queries::{ALL_GROUPS_METADATA_QUERY, GROUP_DETAILS_QUERY};
 use rust_db_lib::{
     DataRow, DataStore, DataStoreError, DataVal, ParameterizedQuery, QueryParameter,
 };
-use tonic::{Request, Response, Status};
+use rust_grpc_lib::{
+    access_controlled_service, async_trait,
+    auth::PublicContext,
+    tonic::{Response, Status},
+};
 use tracing::{error, info};
 
 use crate::proto::google::protobuf::Empty;
 use crate::proto::services::alarm_groups::{
     AlarmGroup, AlarmGroupMetadata, AlarmGroupMetadatum, AlarmGroups, GroupsRequest,
-    alarm_group_service_server::AlarmGroupService,
+    alarm_group_service_server::{AlarmGroupService, AlarmGroupServiceServer},
 };
 use crate::utils;
 
@@ -72,12 +76,14 @@ impl<S: DataStore> AlarmGroupsServiceImpl<S> {
     }
 }
 
-#[tonic::async_trait]
+#[access_controlled_service]
+#[async_trait]
 impl<S: DataStore> AlarmGroupService for AlarmGroupsServiceImpl<S> {
     /// Retrieves [`AlarmGroupMetadata`] for all alarm groups.
+    #[public]
     async fn get_group_metadata(
         &self,
-        _: Request<Empty>,
+        _ctx: PublicContext<Empty>,
     ) -> Result<Response<AlarmGroupMetadata>, Status> {
         self.get_all_metadata()
             .await
@@ -91,11 +97,12 @@ impl<S: DataStore> AlarmGroupService for AlarmGroupsServiceImpl<S> {
     }
 
     /// Retrieves full [`AlarmGroup`] information for the specified groups.
+    #[public]
     async fn get_groups(
         &self,
-        request: Request<GroupsRequest>,
+        ctx: PublicContext<GroupsRequest>,
     ) -> Result<Response<AlarmGroups>, Status> {
-        let requested_groups = request.into_inner().groups;
+        let requested_groups = ctx.message.groups;
         if requested_groups.is_empty() {
             return Err(Status::invalid_argument(
                 "\"groups\" field must not be empty.",

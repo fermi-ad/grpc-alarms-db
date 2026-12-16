@@ -10,13 +10,17 @@ use queries::{
 use rust_db_lib::{
     DataRow, DataStore, DataStoreError, DataVal, ParameterizedQuery, QueryParameter,
 };
-use tonic::{Request, Response, Status};
+use rust_grpc_lib::{
+    access_controlled_service, async_trait,
+    auth::PublicContext,
+    tonic::{Response, Status},
+};
 use tracing::{error, info};
 
 use crate::proto::google::protobuf::{Empty, Timestamp};
 use crate::proto::services::alarm_timers::{
     AlarmTimer, AlarmTimers, DeleteRequest, ReadRequest, TimerType,
-    alarm_timer_service_server::AlarmTimerService,
+    alarm_timer_service_server::{AlarmTimerService, AlarmTimerServiceServer},
 };
 use crate::utils;
 
@@ -111,11 +115,12 @@ impl<S: DataStore> AlarmTimersServiceImpl<S> {
     }
 }
 
-#[tonic::async_trait]
+#[access_controlled_service]
+#[async_trait]
 impl<S: DataStore> AlarmTimerService for AlarmTimersServiceImpl<S> {
-    async fn create(&self, request: Request<AlarmTimer>) -> Result<Response<Empty>, Status> {
-        let timer_input = request.into_inner();
-        let timer = validate_timer_input(timer_input)?;
+    #[public]
+    async fn create(&self, ctx: PublicContext<AlarmTimer>) -> Result<Response<Empty>, Status> {
+        let timer = validate_timer_input(ctx.message)?;
 
         self.create_impl(timer)
             .await
@@ -126,9 +131,9 @@ impl<S: DataStore> AlarmTimerService for AlarmTimersServiceImpl<S> {
             })
     }
 
-    async fn delete(&self, request: Request<DeleteRequest>) -> Result<Response<Empty>, Status> {
-        let delete_input = request.into_inner();
-        let validated_request = validate_delete_request(delete_input)?;
+    #[public]
+    async fn delete(&self, ctx: PublicContext<DeleteRequest>) -> Result<Response<Empty>, Status> {
+        let validated_request = validate_delete_request(ctx.message)?;
 
         self.delete_impl(validated_request)
             .await
@@ -139,9 +144,9 @@ impl<S: DataStore> AlarmTimerService for AlarmTimersServiceImpl<S> {
             })
     }
 
-    async fn read(&self, request: Request<ReadRequest>) -> Result<Response<AlarmTimers>, Status> {
-        let read_input = request.into_inner();
-        let validated_request = validate_read_request(read_input)?;
+    #[public]
+    async fn read(&self, ctx: PublicContext<ReadRequest>) -> Result<Response<AlarmTimers>, Status> {
+        let validated_request = validate_read_request(ctx.message)?;
 
         match validated_request.timer_type {
             KnownTimerType::Snooze => self.read_snooze_timers().await,
@@ -154,9 +159,9 @@ impl<S: DataStore> AlarmTimerService for AlarmTimersServiceImpl<S> {
         })
     }
 
-    async fn update(&self, request: Request<AlarmTimer>) -> Result<Response<Empty>, Status> {
-        let timer_input = request.into_inner();
-        let timer = validate_timer_input(timer_input)?;
+    #[public]
+    async fn update(&self, ctx: PublicContext<AlarmTimer>) -> Result<Response<Empty>, Status> {
+        let timer = validate_timer_input(ctx.message)?;
 
         self.update_impl(timer)
             .await
