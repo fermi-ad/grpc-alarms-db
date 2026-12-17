@@ -75,6 +75,8 @@ A Rust-based gRPC microservice that provides structured access to persistent ala
 
 The service is intentionally structured so that **only one layer** (`PostgresDataStore` from `rust-db-lib`) knows the database implementation detail. All three gRPC service implementations depend on the abstract `DataStore` trait, making the storage backend swappable without touching service logic.
 
+The server is built with `GrpcServer` from `rust-grpc-lib`, which also serves the standard gRPC health service and records a trace span for every call. Every RPC is declared `#[public]`: callers need no token, and a token that is sent is neither read nor validated. The access gate is in place so that authentication can be required per RPC later.
+
 ---
 
 ## Services
@@ -131,6 +133,7 @@ The following variables must be set for the service to run:
 | `DATABASE_PASS` | ✅ | Password for the PostgreSQL user |
 | `DATABASE_NAME` | ✅ | Name of the target database |
 | `ALARM_GRPC_SERVER_PORT` | ✅ | Port the gRPC server listens on |
+| `AUTH_JWKS_URL` | ✅ | URL of the Keycloak JWKS endpoint the token validator fetches public keys from. Startup fails if no key source is configured. `AUTH_ISSUER` and `AUTH_CACHE_TTL_SECS` are optional. |
 | `RUST_LOG` | ❌ | Controls log verbosity (e.g. `info`, `debug`, `grpc_alarms_db=trace`). See [tracing-subscriber docs](https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html) |
 
 ---

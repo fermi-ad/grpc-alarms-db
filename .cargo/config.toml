@@ -5,6 +5,7 @@ DATABASE_PORT = "5432"
 DATABASE_USER = "alice"
 DATABASE_PASS = "s3cr3t"
 DATABASE_NAME = "alarmsdb"
+AUTH_JWKS_URL = "http://localhost:8080/realms/test/protocol/openid-connect/certs"
 
 [net]
 git-fetch-with-cli = true

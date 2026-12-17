@@ -8,6 +8,7 @@ use std::{
     env::{self, VarError},
     error::Error,
     net::{IpAddr, Ipv6Addr, SocketAddr},
+    sync::Arc,
 };
 
 use proto::services::{
@@ -20,11 +21,14 @@ use rust_db_lib::{
     postgres::{PostgresConfig, PostgresDataStore},
 };
 use rust_env_var_lib::env_var;
+use rust_grpc_lib::{
+    auth::{KeyValidator, KeyValidatorConfig, TokenValidator},
+    server::GrpcServer,
+};
 use services::{
     alarm_groups::AlarmGroupsServiceImpl, alarm_timers::AlarmTimersServiceImpl,
     user_layouts::UserLayoutsServiceImpl,
 };
-use tonic::transport::Server;
 use tracing::info;
 
 mod logging;
@@ -41,7 +45,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let config = build_db_config()?;
     let data_store = PostgresDataStore::new(config).await?;
-    start_server(data_store).await
+    let validator = Arc::new(KeyValidator::new(KeyValidatorConfig::from_env()?)?);
+    start_server(data_store, validator).await
 }
 
 fn build_db_config() -> Result<PostgresConfig, Box<dyn Error>> {
@@ -66,38 +71,24 @@ fn generate_server_address() -> Result<SocketAddr, Box<dyn Error>> {
     Ok(addr)
 }
 
-async fn start_server<S: DataStore>(data_store: S) -> Result<(), Box<dyn Error>> {
-    let alarm_group_service =
-        AlarmGroupServiceServer::new(AlarmGroupsServiceImpl::new(data_store.clone()));
-    let alarm_timer_service =
-        AlarmTimerServiceServer::new(AlarmTimersServiceImpl::new(data_store.clone()));
-    let user_layouts_service =
-        UserLayoutsServiceServer::new(UserLayoutsServiceImpl::new(data_store));
-    let (health_reporter, health_service) = tonic_health::server::health_reporter();
-    health_reporter
-        .set_serving::<AlarmGroupServiceServer<S>>()
-        .await;
-    health_reporter
-        .set_serving::<AlarmTimerServiceServer<S>>()
-        .await;
-    health_reporter
-        .set_serving::<UserLayoutsServiceServer<S>>()
-        .await;
-    let result = Server::builder()
-        .add_service(alarm_group_service)
-        .add_service(alarm_timer_service)
-        .add_service(health_service)
-        .add_service(user_layouts_service)
+async fn start_server<S: DataStore, V: TokenValidator>(
+    data_store: S,
+    validator: Arc<V>,
+) -> Result<(), Box<dyn Error>> {
+    GrpcServer::builder(validator)
+        .add_service(
+            AlarmGroupServiceServer::new,
+            AlarmGroupsServiceImpl::new(data_store.clone()),
+        )
+        .add_service(
+            AlarmTimerServiceServer::new,
+            AlarmTimersServiceImpl::new(data_store.clone()),
+        )
+        .add_service(
+            UserLayoutsServiceServer::new,
+            UserLayoutsServiceImpl::new(data_store),
+        )
         .serve(generate_server_address()?)
-        .await;
-    health_reporter
-        .set_not_serving::<AlarmGroupServiceServer<S>>()
-        .await;
-    health_reporter
-        .set_not_serving::<AlarmTimerServiceServer<S>>()
-        .await;
-    health_reporter
-        .set_not_serving::<UserLayoutsServiceServer<S>>()
-        .await;
-    Ok(result?)
+        .await?;
+    Ok(())
 }
